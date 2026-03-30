@@ -1,12 +1,12 @@
 import { mkdir, rm, access, cp, mkdtemp, readdir } from 'node:fs/promises';
 import { join, basename } from 'node:path';
-import { exec } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { tmpdir } from 'node:os';
 import type { AIType } from '../types/index.js';
 import { AI_FOLDERS } from '../types/index.js';
 
-const execAsync = promisify(exec);
+const execAsync = promisify(execFile);
 
 const EXCLUDED_FILES = ['settings.local.json'];
 
@@ -14,9 +14,9 @@ export async function extractZip(zipPath: string, destDir: string): Promise<void
   try {
     const isWindows = process.platform === 'win32';
     if (isWindows) {
-      await execAsync(`powershell -Command "Expand-Archive -Path '${zipPath}' -DestinationPath '${destDir}' -Force"`);
+      await execAsync('powershell', ['-Command', `Expand-Archive -Path "${zipPath}" -DestinationPath "${destDir}" -Force`]);
     } else {
-      await execAsync(`unzip -o "${zipPath}" -d "${destDir}"`);
+      await execAsync('unzip', ['-o', zipPath, '-d', destDir]);
     }
   } catch (error) {
     throw new Error(`Failed to extract zip: ${error}`);
@@ -70,17 +70,7 @@ export async function copyFolders(
       await cp(sourcePath, targetPath, { recursive: true, filter: filterFn });
       copiedFolders.push(folder);
     } catch {
-      // Try shell fallback for older Node versions
-      try {
-        if (process.platform === 'win32') {
-          await execAsync(`xcopy "${sourcePath}" "${targetPath}" /E /I /Y`);
-        } else {
-          await execAsync(`cp -r "${sourcePath}/." "${targetPath}"`);
-        }
-        copiedFolders.push(folder);
-      } catch {
-        // Skip if copy fails
-      }
+      // Skip if copy fails (Node.js fs.cp is required)
     }
   }
 
